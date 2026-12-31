@@ -519,7 +519,8 @@ export function App() {
       <header className="topbar">
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
           <button
-            className="btn btn-icon btn-outline mobile-only"
+            className="btn btn-icon btn-outline hide-mobile mobile-only"
+            style={{ display: 'none' }}
             onClick={() => {
               setLeftDrawerOpen((v) => !v);
               setRightDrawerOpen(false);
@@ -539,8 +540,8 @@ export function App() {
             </div>
           </div>
 
-          {/* Core Tools */}
-          <div className="toolbar-group">
+          {/* Core Tools (Desktop — mobile uses thumb-friendly bottom bar) */}
+          <div className="toolbar-group hide-mobile">
             <button
               className={`btn btn-sm ${tool === 'select' ? 'btn-active' : ''}`}
               onClick={() => {

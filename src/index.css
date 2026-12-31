@@ -1150,6 +1150,27 @@ dialog.app-dialog::backdrop {
   .hide-mobile {
     display: none !important;
   }
+  .topbar {
+    padding-inline: 8px;
+    gap: 4px;
+  }
+  .brand-title {
+    font-size: 13.5px;
+  }
+  .brand-mark {
+    inline-size: 28px;
+    block-size: 28px;
+  }
+  .toolbar-group {
+    padding-inline: 4px;
+    gap: 3px;
+  }
+  .mode-select {
+    max-inline-size: 102px;
+    font-size: 11px;
+    padding-inline: 4px;
+    block-size: 30px;
+  }
   .statusbar {
     display: none;
   }

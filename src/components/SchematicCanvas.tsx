@@ -714,7 +714,7 @@ export const SchematicCanvas: React.FC<Props> = ({
     const sx = (cx / count) * view.zoom + view.x;
     const sy = topY * view.zoom + view.y;
     const clampedX = Math.max(96, Math.min(el.clientWidth - 96, sx));
-    const clampedY = Math.max(52, Math.min(el.clientHeight - 54, sy - 10));
+    const clampedY = Math.max(82, Math.min(el.clientHeight - 54, sy - 10));
     return { x: clampedX, y: clampedY, isComp: selectedIds.length > 0 };
   }, [circuit.components, circuit.wires, selectedIds, selectedWireIds, view]);
 
@@ -841,7 +841,7 @@ export const SchematicCanvas: React.FC<Props> = ({
               comp.type === 'pnp' ||
               comp.type === 'mosfet';
             const labelOffsetX =
-              comp.type === 'npn' || comp.type === 'pnp' || comp.type === 'mosfet' ? 36 : 28;
+              comp.type === 'npn' || comp.type === 'pnp' || comp.type === 'mosfet' ? 42 : 34;
 
             return (
               <g
