@@ -9,6 +9,7 @@ import {
   Code2,
   Copy,
   Download,
+  FlipHorizontal2,
   FolderOpen,
   Gauge,
   Globe,
@@ -177,6 +178,7 @@ export function App() {
   // Editor state
   const [tool, setTool] = useState<EditorTool>('select');
   const [placingType, setPlacingType] = useState<ComponentType | null>(null);
+  const [placeRotation, setPlaceRotation] = useState(0);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [selectedWireIds, setSelectedWireIds] = useState<string[]>([]);
   const [searchTerm, setSearchTerm] = useState('');
@@ -197,6 +199,7 @@ export function App() {
   const [showExportMenu, setShowExportMenu] = useState(false);
   const [leftDrawerOpen, setLeftDrawerOpen] = useState(false);
   const [rightDrawerOpen, setRightDrawerOpen] = useState(false);
+  const [mobileDockOpen, setMobileDockOpen] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
 
   // DMM state
@@ -241,7 +244,7 @@ export function App() {
 
   // Actions
   const handlePlaceComponent = useCallback(
-    (type: ComponentType, pos: Point) => {
+    (type: ComponentType, pos: Point, rotation = 0) => {
       const def = COMPONENT_DEFINITIONS[type];
       const comp: ComponentInstance = {
         id: `${type}-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
@@ -249,7 +252,7 @@ export function App() {
         label: nextComponentLabel(type, circuit.components),
         x: pos.x,
         y: pos.y,
-        rotation: 0,
+        rotation,
         value: def.defaultValue,
         props: def.defaultProps ? { ...def.defaultProps } : undefined,
       };
@@ -258,6 +261,7 @@ export function App() {
       setSelectedWireIds([]);
       setTool('select');
       setPlacingType(null);
+      setPlaceRotation(0);
     },
     [circuit.components, updateCircuit]
   );
@@ -302,11 +306,25 @@ export function App() {
   );
 
   const handleRotateSelected = useCallback(() => {
+    if (tool === 'place' && placingType) {
+      setPlaceRotation((r) => (r + 90) % 360);
+      return;
+    }
     if (selectedIds.length === 0) return;
     updateCircuit((c) => ({
       ...c,
       components: c.components.map((comp) =>
         selectedIds.includes(comp.id) ? { ...comp, rotation: (comp.rotation + 90) % 360 } : comp
+      ),
+    }));
+  }, [placingType, selectedIds, tool, updateCircuit]);
+
+  const handleFlipSelected = useCallback(() => {
+    if (selectedIds.length === 0) return;
+    updateCircuit((c) => ({
+      ...c,
+      components: c.components.map((comp) =>
+        selectedIds.includes(comp.id) ? { ...comp, flipX: !comp.flipX } : comp
       ),
     }));
   }, [selectedIds, updateCircuit]);
@@ -452,14 +470,14 @@ export function App() {
     showToast(t.shareCopied);
   };
 
-  // Keyboard Undo/Redo
+  // Keyboard Undo/Redo (uses e.code so Persian keyboard layout works identically)
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') {
+      if ((e.metaKey || e.ctrlKey) && e.code === 'KeyZ') {
         e.preventDefault();
         if (e.shiftKey) handleRedo();
         else handleUndo();
-      } else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'y') {
+      } else if ((e.metaKey || e.ctrlKey) && e.code === 'KeyY') {
         e.preventDefault();
         handleRedo();
       }
@@ -549,16 +567,31 @@ export function App() {
 
           {/* Edit Actions */}
           <div className="toolbar-group hide-mobile">
-            <button className="btn btn-icon btn-sm" onClick={handleUndo} disabled={past.length === 0} title={t.undo}>
+            <button className="btn btn-icon btn-sm" onClick={handleUndo} disabled={past.length === 0} title={t.undo} aria-label={t.undo}>
               <Undo2 size={15} />
             </button>
-            <button className="btn btn-icon btn-sm" onClick={handleRedo} disabled={future.length === 0} title={t.redo}>
+            <button className="btn btn-icon btn-sm" onClick={handleRedo} disabled={future.length === 0} title={t.redo} aria-label={t.redo}>
               <Redo2 size={15} />
             </button>
-            <button className="btn btn-icon btn-sm" onClick={handleRotateSelected} disabled={selectedIds.length === 0} title={t.rotate}>
+            <button
+              className="btn btn-icon btn-sm"
+              onClick={handleRotateSelected}
+              disabled={selectedIds.length === 0 && !(tool === 'place' && placingType)}
+              title={`${t.rotate} (R)`}
+              aria-label={t.rotate}
+            >
               <RotateCw size={15} />
             </button>
-            <button className="btn btn-icon btn-sm" onClick={handleDuplicateSelected} disabled={selectedIds.length === 0} title={t.duplicate}>
+            <button
+              className="btn btn-icon btn-sm"
+              onClick={handleFlipSelected}
+              disabled={selectedIds.length === 0}
+              title={lang === 'fa' ? 'قرینه افقی (F)' : 'Flip Horizontal (F)'}
+              aria-label="Flip"
+            >
+              <FlipHorizontal2 size={15} />
+            </button>
+            <button className="btn btn-icon btn-sm" onClick={handleDuplicateSelected} disabled={selectedIds.length === 0} title={t.duplicate} aria-label={t.duplicate}>
               <Copy size={15} />
             </button>
             <button
@@ -566,6 +599,7 @@ export function App() {
               onClick={handleDeleteSelected}
               disabled={selectedIds.length === 0 && selectedWireIds.length === 0}
               title={t.delete}
+              aria-label={t.delete}
             >
               <Trash2 size={15} />
             </button>
@@ -773,6 +807,7 @@ export function App() {
             lang={lang}
             tool={tool}
             placingType={placingType}
+            placeRotation={placeRotation}
             selectedIds={selectedIds}
             selectedWireIds={selectedWireIds}
             showGrid={showGrid}
@@ -792,11 +827,20 @@ export function App() {
             onAddWire={handleAddWire}
             onToggleSwitch={handleToggleSwitch}
             onRotateSelected={handleRotateSelected}
+            onFlipSelected={handleFlipSelected}
+            onDuplicateSelected={handleDuplicateSelected}
             onDeleteSelected={handleDeleteSelected}
+            onSwitchTool={(nextTool) => {
+              setTool(nextTool);
+              if (nextTool !== 'place') {
+                setPlacingType(null);
+                setPlaceRotation(0);
+              }
+            }}
           />
 
           {/* Bottom Virtual Instruments Dock */}
-          <div className={`dock ${dockExpanded ? 'expanded' : 'collapsed'}`}>
+          <div className={`dock ${dockExpanded ? 'expanded' : 'collapsed'} ${mobileDockOpen ? 'mobile-open' : ''}`}>
             <div className="dock-tabs">
               <div className="tab-list">
                 <button className={`tab-btn ${dockTab === 'results' ? 'active' : ''}`} onClick={() => { setDockTab('results'); setDockExpanded(true); }}>
@@ -838,8 +882,16 @@ export function App() {
                 >
                   <Zap size={13} />
                 </button>
-                <button className="btn btn-icon btn-sm" onClick={() => setDockExpanded((e) => !e)} aria-label="Toggle dock" title="Toggle dock">
-                  {dockExpanded ? <ChevronDown size={15} /> : <ChevronUp size={15} />}
+                <button
+                  className="btn btn-icon btn-sm"
+                  onClick={() => {
+                    if (mobileDockOpen) setMobileDockOpen(false);
+                    else setDockExpanded((e) => !e);
+                  }}
+                  aria-label="Toggle dock"
+                  title="Toggle dock"
+                >
+                  {mobileDockOpen ? <X size={15} /> : dockExpanded ? <ChevronDown size={15} /> : <ChevronUp size={15} />}
                 </button>
               </div>
             </div>
@@ -997,18 +1049,28 @@ export function App() {
 
         {/* End Panel: Inspector & Smart Assistant */}
         <aside className={`panel panel-end ${rightDrawerOpen ? 'open' : ''}`}>
-          <div className="side-tabs">
+          <div style={{ display: 'flex', alignItems: 'stretch', borderBlockEnd: '1px solid var(--border)', flexShrink: 0 }}>
+            <div className="side-tabs" style={{ flex: 1, borderBlockEnd: 'none' }}>
+              <button
+                className={`side-tab ${rightTab === 'inspector' ? 'active' : ''}`}
+                onClick={() => setRightTab('inspector')}
+              >
+                <Sliders size={14} /> {t.inspector}
+              </button>
+              <button
+                className={`side-tab ${rightTab === 'assistant' ? 'active' : ''}`}
+                onClick={() => setRightTab('assistant')}
+              >
+                <Sparkles size={14} /> {t.assistant}
+              </button>
+            </div>
             <button
-              className={`side-tab ${rightTab === 'inspector' ? 'active' : ''}`}
-              onClick={() => setRightTab('inspector')}
+              className="btn btn-icon mobile-only"
+              style={{ alignSelf: 'center', marginInlineEnd: 6 }}
+              onClick={() => setRightDrawerOpen(false)}
+              aria-label="Close"
             >
-              <Sliders size={14} /> {t.inspector}
-            </button>
-            <button
-              className={`side-tab ${rightTab === 'assistant' ? 'active' : ''}`}
-              onClick={() => setRightTab('assistant')}
-            >
-              <Sparkles size={14} /> {t.assistant}
+              <X size={16} />
             </button>
           </div>
 
@@ -1208,12 +1270,15 @@ export function App() {
                   )}
 
                   {/* Actions */}
-                  <div style={{ display: 'flex', gap: 6, marginBlockStart: 6 }}>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBlockStart: 6 }}>
                     <button className="btn btn-outline btn-sm" style={{ flex: 1 }} onClick={handleRotateSelected}>
-                      <RotateCw size={13} /> {t.rotate}
+                      <RotateCw size={13} /> {`${t.rotate} (${selectedComp.rotation}°)`}
                     </button>
-                    <button className="btn btn-danger btn-sm" style={{ flex: 1 }} onClick={handleDeleteSelected}>
-                      <Trash2 size={13} /> {t.delete}
+                    <button className="btn btn-outline btn-sm" onClick={handleFlipSelected} title={lang === 'fa' ? 'قرینه افقی' : 'Flip'}>
+                      <FlipHorizontal2 size={13} />
+                    </button>
+                    <button className="btn btn-danger btn-sm" onClick={handleDeleteSelected} title={t.delete} aria-label={t.delete}>
+                      <Trash2 size={13} />
                     </button>
                   </div>
                 </div>
@@ -1260,6 +1325,90 @@ export function App() {
           )}
         </aside>
       </main>
+
+      {/* Mobile slide-up sheet backdrop */}
+      {(leftDrawerOpen || rightDrawerOpen || mobileDockOpen) && (
+        <div
+          className="drawer-backdrop"
+          onClick={() => {
+            setLeftDrawerOpen(false);
+            setRightDrawerOpen(false);
+            setMobileDockOpen(false);
+          }}
+        />
+      )}
+
+      {/* ===== Mobile Bottom Action Bar ===== */}
+      <nav className="mobile-bottom-bar" aria-label="Mobile lab toolbar">
+        <button
+          className={`mobile-nav-btn ${tool === 'select' && !leftDrawerOpen && !rightDrawerOpen && !mobileDockOpen ? 'active' : ''}`}
+          onClick={() => {
+            setTool('select');
+            setPlacingType(null);
+            setLeftDrawerOpen(false);
+            setRightDrawerOpen(false);
+            setMobileDockOpen(false);
+          }}
+        >
+          <MousePointer2 size={18} />
+          <span>{t.toolSelect}</span>
+        </button>
+        <button
+          className={`mobile-nav-btn ${tool === 'wire' ? 'active' : ''}`}
+          onClick={() => {
+            setTool('wire');
+            setPlacingType(null);
+            setLeftDrawerOpen(false);
+            setRightDrawerOpen(false);
+            setMobileDockOpen(false);
+          }}
+        >
+          <Waypoints size={18} />
+          <span>{t.toolWire}</span>
+        </button>
+        <button
+          className={`mobile-nav-btn ${leftDrawerOpen ? 'active' : ''}`}
+          onClick={() => {
+            setLeftDrawerOpen((v) => !v);
+            setRightDrawerOpen(false);
+            setMobileDockOpen(false);
+          }}
+        >
+          <Layers size={18} />
+          <span>{lang === 'fa' ? 'قطعات' : 'Parts'}</span>
+        </button>
+        <button
+          className="mobile-nav-btn"
+          onClick={handleRotateSelected}
+          disabled={selectedIds.length === 0 && !(tool === 'place' && placingType)}
+        >
+          <RotateCw size={18} />
+          <span>{lang === 'fa' ? 'چرخش' : 'Rotate'}</span>
+        </button>
+        <button
+          className={`mobile-nav-btn ${mobileDockOpen ? 'active' : ''}`}
+          onClick={() => {
+            setMobileDockOpen((v) => !v);
+            setDockExpanded(true);
+            setLeftDrawerOpen(false);
+            setRightDrawerOpen(false);
+          }}
+        >
+          <Activity size={18} />
+          <span>{lang === 'fa' ? 'نتایج' : 'Results'}</span>
+        </button>
+        <button
+          className={`mobile-nav-btn ${rightDrawerOpen ? 'active' : ''}`}
+          onClick={() => {
+            setRightDrawerOpen((v) => !v);
+            setLeftDrawerOpen(false);
+            setMobileDockOpen(false);
+          }}
+        >
+          <Sparkles size={18} />
+          <span>{lang === 'fa' ? 'تنظیم/AI' : 'Edit/AI'}</span>
+        </button>
+      </nav>
 
       {/* ===== Status Bar ===== */}
       <footer className="statusbar">

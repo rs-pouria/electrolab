@@ -161,6 +161,59 @@ console.log('=== ElectroLab MNA Acceptance Test Suite ===\n');
   }
 }
 
+// Test 12: Unlimited wiring (4 parallel 1kΩ resistors branching directly off V1's single + pin)
+{
+  const star: CircuitData = {
+    id: 'star-4',
+    name: '4-Branch Star',
+    updatedAt: 0,
+    components: [
+      { id: 'v1', type: 'dc_source', label: 'V1', x: 100, y: 200, rotation: 0, value: 10 },
+      { id: 'r1', type: 'resistor', label: 'R1', x: 220, y: 200, rotation: 90, value: 1000 },
+      { id: 'r2', type: 'resistor', label: 'R2', x: 300, y: 200, rotation: 90, value: 1000 },
+      { id: 'r3', type: 'resistor', label: 'R3', x: 380, y: 200, rotation: 90, value: 1000 },
+      { id: 'r4', type: 'resistor', label: 'R4', x: 460, y: 200, rotation: 90, value: 1000 },
+      { id: 'gnd1', type: 'ground', label: 'GND1', x: 100, y: 300, rotation: 0, value: 0 },
+    ],
+    wires: [
+      { id: 'wt1', points: [{ x: 100, y: 160 }, { x: 220, y: 160 }] },
+      { id: 'wt2', points: [{ x: 100, y: 160 }, { x: 300, y: 160 }] },
+      { id: 'wt3', points: [{ x: 100, y: 160 }, { x: 380, y: 160 }] },
+      { id: 'wt4', points: [{ x: 100, y: 160 }, { x: 460, y: 160 }] },
+      { id: 'wb1', points: [{ x: 100, y: 240 }, { x: 220, y: 240 }] },
+      { id: 'wb2', points: [{ x: 100, y: 240 }, { x: 300, y: 240 }] },
+      { id: 'wb3', points: [{ x: 100, y: 240 }, { x: 380, y: 240 }] },
+      { id: 'wb4', points: [{ x: 100, y: 240 }, { x: 460, y: 240 }] },
+      { id: 'wg', points: [{ x: 100, y: 240 }, { x: 100, y: 280 }] },
+    ],
+  };
+  const res = mnaEngine.simulate(star, 'dc');
+  assertClose('Test 12: 4-branch Req [Ω]', res.equivalentResistance ?? 0, 250.0, 0.5);
+  assertClose('Test 12: 4-branch I(V1) [mA]', Math.abs(res.components['v1'].current) * 1000, 40.0, 1e-2);
+}
+
+// Test 13: Rotated 180° & flipX LED conducts identically to 0°
+{
+  const flippedLed: CircuitData = {
+    id: 'led-flip',
+    name: 'LED Flipped',
+    updatedAt: 0,
+    components: [
+      { id: 'v1', type: 'dc_source', label: 'V1', x: 180, y: 240, rotation: 0, value: 9 },
+      { id: 'r1', type: 'resistor', label: 'R1', x: 300, y: 140, rotation: 180, value: 330 },
+      { id: 'led1', type: 'led', label: 'LED1', x: 420, y: 240, rotation: 270, flipX: true, value: 2.0, props: { vf: 2.0 } },
+      { id: 'gnd1', type: 'ground', label: 'GND1', x: 180, y: 340, rotation: 0, value: 0 },
+    ],
+    wires: [
+      { id: 'w1', points: [{ x: 180, y: 200 }, { x: 180, y: 140 }, { x: 260, y: 140 }] },
+      { id: 'w2', points: [{ x: 340, y: 140 }, { x: 420, y: 140 }, { x: 420, y: 200 }] },
+      { id: 'w3', points: [{ x: 420, y: 280 }, { x: 420, y: 320 }, { x: 180, y: 320 }, { x: 180, y: 280 }] },
+    ],
+  };
+  const res = mnaEngine.simulate(flippedLed, 'dc');
+  assertClose('Test 13: Rotated 270°+flipX LED I [mA]', res.components['led1'].current * 1000, 20.59, 0.5);
+}
+
 // Verify every experiment runs cleanly without exceptions
 console.log('\n--- Checking all pre-built experiments ---');
 for (const exp of EXPERIMENTS) {
